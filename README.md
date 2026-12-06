@@ -12,7 +12,7 @@ how hard the rollers squeeze the tubing.
 | File | Description |
 |---|---|
 | `peristaltic-pump-v3.scad` | Current design. Self-contained, no libraries needed. |
-| `peristaltic-pump-v1.scad` | Older 4-channel version, kept for reference. It includes a private helper library that is not in this repository, so it will not render as is. |
+| `peristaltic-pump-v1.scad` | Older 4-channel version with an adjustable carrier for occlusion, kept for reference. Also self-contained. |
 
 ## Requirements
 

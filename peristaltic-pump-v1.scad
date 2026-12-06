@@ -4,11 +4,7 @@
 //  Units: mm
 // =====================================================================
 
-// private library of modules pulled in for:
-// ccyl - just like cylinder, but allows for chamfer
-// bar - just like cube, but chamfers corners
-
-include <scad/ebox-ears-lid.scad>
+// Self-contained: no external libraries needed.
 
 /* [Render selection] */
 part = "clip"; // [assembly, body, carrier, clip, flange, knob, motor_mount, print]
@@ -97,6 +93,113 @@ win_end_m      = 3;
 screw_ang      = 45;
 
 $fn = 96;
+
+// ------------------------- library helpers ------------------------
+// Chamfered cylinder (from the author's ebox-ears-lid library).
+// tc / bc = top / bottom chamfer; r1/r2 or d1/d2 give a taper.
+module ccyl(
+    h,
+    r      = undef,
+    r1     = undef,
+    r2     = undef,
+    d      = undef,
+    d1     = undef,
+    d2     = undef,
+    tc     = 0,
+    bc     = 0,
+    center = true
+) {
+    has_r = !is_undef(r);
+    has_d = !is_undef(d);
+
+    has_r1 = !is_undef(r1);
+    has_r2 = !is_undef(r2);
+    has_d1 = !is_undef(d1);
+    has_d2 = !is_undef(d2);
+
+    assert(
+        !(has_r && has_d),
+        "Provide r or d, but not both."
+    );
+
+    assert(
+        !(has_r1 && has_d1),
+        "Provide r1 or d1, but not both."
+    );
+
+    assert(
+        !(has_r2 && has_d2),
+        "Provide r2 or d2, but not both."
+    );
+
+    assert(h > 0, "h must be greater than zero.");
+    //assert(tc >= 0 && bc >= 0, "tc and bc must be nonnegative.");
+    assert(tc <= h && bc <= h, "tc and bc must not exceed h.");
+
+    let (
+        base_r = has_d ? d / 2 : r,
+
+        end_r1 = has_d1
+            ? d1 / 2
+            : has_r1
+                ? r1
+                : base_r,
+
+        end_r2 = has_d2
+            ? d2 / 2
+            : has_r2
+                ? r2
+                : base_r,
+
+        // A primary radius is needed only when an end radius is omitted.
+        needs_base_r = (!has_r1 && !has_d1) ||
+                       (!has_r2 && !has_d2)
+    ) {
+        assert(
+            !needs_base_r || (!is_undef(base_r) && base_r > 0),
+            "Provide r or d when r1/d1 or r2/d2 is omitted."
+        );
+
+        assert(
+            end_r1 > 0 && end_r2 > 0,
+            "All resulting radii must be greater than zero."
+        );
+
+        assert(
+            bc <= end_r1,
+            "bc must not be greater than r1."
+        );
+
+        assert(
+            tc <= end_r2,
+            "tc must not be greater than r2."
+        );
+
+        points = [
+            [end_r1 - bc, 0],
+            [end_r1,       bc],
+            [end_r2,       h - tc],
+            [end_r2 - tc,  h],
+            [0,            h],
+            [0,            0]
+        ];
+
+        translate(center ? [0, 0, -h / 2] : [0, 0, 0])
+            rotate_extrude()
+                polygon(points);
+    }
+}
+
+// creates a chamfered cube
+module bar(dims, taper=1, center=false) {
+    w = dims[0]; d = dims[1]; h = dims[2];
+    translate([0,0,(!center) ? h/2 : 0])
+        hull() {
+            cube([w-taper, d-taper, h], center=true);
+            cube([w, d-taper, h-taper], center=true);
+            cube([w-taper, d, h-taper], center=true);
+        }
+}
 
 // ------------------------- derived values ---------------------------
 stack_w    = 2*brg608_w;
