@@ -76,3 +76,7 @@ chosen occlusion, shaft and axle lengths, and hub screw count for your settings.
 | 10 mm OD silicone tubing | 8 lengths |
 
 Lengths depend on your settings: check the OpenSCAD console.
+
+## License
+
+[GNU General Public License v3.0](LICENSE)
