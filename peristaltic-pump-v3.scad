@@ -1,0 +1,526 @@
+// =====================================================================
+//  N-Channel Peristaltic Pump  -  RADIAL CAM OCCLUSION  (rev 14)
+//  10 mm OD tubing, 8 mm shaft in two 608s
+//  Flanges clamp the shaft with split two-part hubs (as in gearboxMaker)
+//  Both ends: identical flush pillow blocks, 2x M6 down into body
+//  Shaft extends past one end to couple to an external gearbox
+//  Remove 4 screws -> rotor + bearings lift straight up
+//  Units: mm
+// =====================================================================
+
+// Self-contained: no external libraries needed.
+
+/* [Render selection] */
+part = "assembly"; // [assembly, body, pillow, cam_l, cam_r, flange, cap, print_plate]
+lift_preview   = 80;     // assembly: raise lift-out unit (e.g. 80)
+
+/* [Tubing] */
+tube_od        = 10;
+tube_wall      = 1.5;
+occlusion      = 0.80;
+
+/* [Channels] */
+n_ch           = 8;
+fl_t           = 4;
+washer_t       = 1.4;
+roller_play    = 0.4;
+
+/* [Rotor] */
+n_rollers      = 3;
+brg608_od      = 22;
+brg608_w       = 7;
+axle_d         = 8;
+axle_clr       = 0.2;
+flange_extra_d = 8;
+shaft_d        = 8;
+bore_clr       = 0.2;   // added to shaft_d for the bore
+shaft_flat     = 0;     // 0 = round bore; else D shaft, flat to opposite side (e.g. 7)
+
+/* [Split clamp hub] */
+// Hub on each flange is split lengthwise: one half is part of the flange,
+// the other is a loose cap pulled onto the shaft by 2x M3x8 socket head
+// screws + nuts (one each side of the shaft), as in gearboxMaker.
+hub_r          = 11.4;  // hub outer radius
+hub_split      = 0.6;   // gap between fixed half and cap (clamping travel)
+screw_x        = 7.0;   // screw axis distance from shaft axis
+screw_hole_d   = 3.4;   // M3 clearance
+head_d         = 5.5;   // M3 socket head
+head_h         = 3.0;
+cbore_d        = 5.9;   // head counterbore
+nut_af         = 5.5;   // M3 nut across flats
+nut_clr        = 0.2;   // extra width on nut pockets
+seat_y         = 2.8;   // split plane to head / nut seats
+hub_min_wall   = 0.7;   // min wall around the counterbore along the hub
+
+/* [Radial occlusion cam] */
+pcd_min        = 25;    // rollers retracted: zero compression (tube loading)
+pcd_max        = 28;    // rollers fully extended
+cam_t          = 5;
+cam_sweep      = 60;    // degrees of cam rotation for full travel
+cam_margin     = 4;
+lock_r         = 17.9;  // radius of M3 cam lock screws -- decrease if using more than 2 rollers
+
+nut_room       = 8;     // M8 nut + washer outside each cam
+
+/* [Housing] */
+end_t          = 12;
+side_wall      = 8;
+base_t         = 6;
+groove_clr     = 1.5;
+hub_end_gap    = 2;
+side_extra     = 7;     // body top (and pillow block top) above shaft centre
+lip_round      = 4;     // radius on track top edge (tube side)
+clr            = 0.05;
+brg_wall       = 5;     // wall around 608 in pillow block boss
+
+/* [Pillow blocks (x2, both ends)] */
+pb_below       = 16;    // base bottom below shaft centre (sets shaft height)
+pb_scr_y       = 24;    // M6 screws at +/- this
+pb_edge        = 7;     // block margin past screws
+pb_clr         = 0.2;   // pocket clearance each side (Y)
+m6_clear       = 6.6;   // M6 clearance in pillow blocks
+m6_head_d      = 11;
+m6_body_d      = 5.0;   // M6 holes through body: 5.0 = tap drill, 6.6 = clearance for nuts below
+
+
+/* [Mounting holes] */
+tap_d          = 4.2;   // M5 tap drill
+tap_depth      = 23;    // 20 mm full thread + tap lead
+hole_inset     = 8;     // hole centre from outer edges
+
+/* [Drive shaft] */
+shaft_ext      = 40;    // shaft past the drive end, for the gearbox coupling
+
+
+$fn = 96;
+
+// ------------------------- derived values ---------------------------
+stack_w    = 2*brg608_w;
+ch_w       = stack_w + 2*washer_t + roller_play;
+roller_d   = brg608_od;
+roll_out_r = pcd_max + roller_d/2;
+fl_r       = roll_out_r + flange_extra_d/2;
+track_r    = pcd_min + roller_d/2 + 2*tube_wall;
+groove_r   = fl_r + groove_clr;
+pitch      = fl_t + ch_w;
+rotor_len  = (n_ch+1)*fl_t + n_ch*ch_w;
+left_clear = cam_t + nut_room;
+right_clear= max(ch_w, cam_t + nut_room) + hub_end_gap;
+inner_len  = left_clear + rotor_len + right_clear;
+L          = inner_len + 2*end_t;
+rot_x0     = -inner_len/2 + left_clear;
+H          = base_t + groove_r;
+body_w     = 2*(groove_r + side_wall);
+wall_top   = H + side_extra;
+tube_rc    = track_r - tube_od/2;
+
+cam_r      = pcd_max + (axle_d + axle_clr)/2 + cam_margin;
+cam_k      = (pcd_max - pcd_min)/cam_sweep;
+pcd_set    = pcd_min + 2*tube_wall*(1 - occlusion);
+cam_angle  = (pcd_set - pcd_min)/cam_k;
+
+end_r_pb   = brg608_od/2 + brg_wall;
+
+pb_hw      = pb_scr_y + pb_edge;
+pb_h       = pb_below + side_extra;        // cube top flush with body top
+ledge_z    = H - pb_below;
+
+hole_x0    = L/2 - hole_inset;
+hole_y0    = body_w/2 - hole_inset;
+
+
+bore_d     = shaft_d + bore_clr;
+hub_h      = ch_w;                          // hub runs across the channel to the next flange
+// one screw row, centred on the part of the hub that cam_r does not cover
+screw_z    = cam_t + (hub_h - cam_t)/2;     // from flange top face
+hardware_r = norm([screw_x + head_d/2, seat_y + head_h]);
+// screw heads face the gap between two rollers so a hex key can reach them
+hub_ang    = 90 + 180/n_rollers;
+
+function fl_x(i) = rot_x0 + i*pitch;
+function ch_x(j) = fl_x(j) + fl_t + ch_w/2;
+
+// ------------------------- checks -----------------------------------
+assert(2*pcd_min*sin(180/n_rollers) > roller_d + 1, "Rollers collide");
+assert(hub_r < pcd_min - roller_d/2 - 1, "Hub hits rollers");
+assert(hardware_r <= hub_r, "Hub screw heads stick out past hub_r");
+assert(hub_split > 0 && hub_split < 2*seat_y, "Invalid hub_split");
+assert(screw_z - cbore_d/2 >= cam_t + hub_min_wall, "Hub screw hidden under cam_r");
+assert(screw_z + cbore_d/2 <= hub_h - hub_min_wall, "Hub screw too close to next flange");
+assert(pcd_min*sin(180/n_rollers) - screw_x > roller_d/2 + 1,
+       "Rollers block hex key access to hub screws");
+assert(shaft_flat == 0 || (shaft_flat > shaft_d/2 && shaft_flat < shaft_d),
+       "shaft_flat must be between half the shaft diameter and the diameter");
+assert(pcd_set >= pcd_min && pcd_set <= pcd_max, "Occlusion setting outside cam range");
+assert(lock_r + 1.7 < pcd_min - (axle_d+axle_clr)/2 - 1, "Lock slot hits axle slot");
+assert(lock_r - 1.7 > hub_r + 0.5, "Lock slot inside hub");
+assert(cam_r < track_r - 2, "Cam disc rubs U-track");
+assert(lip_round <= side_extra, "Edge round bigger than straight wall above H");
+assert(tap_depth < wall_top - 3, "Tapped hole breaks through top");
+// pillow blocks
+assert(pb_scr_y - m6_head_d/2 > end_r_pb + 0.5, "M6 heads hit bearing boss");
+assert(pb_below > brg608_od/2 + 3, "Pillow base too close to bearing");
+assert(end_r_pb > side_extra, "Pillow boss doesn't rise above body");
+assert(pb_hw + pb_clr < body_w/2 - 4, "Pillow pocket too wide for body");
+assert(pb_scr_y + m6_body_d/2 + 3 < hole_y0 - tap_d/2, "Pillow M6 holes hit corner M5 holes");
+
+echo(str("Shaft height ", H, ", body ", L, " x ", body_w, " x ", wall_top));
+echo(str("Occlusion ", occlusion*100, "%: roller PCD ", pcd_set,
+         ", turn cams ", cam_angle, " deg (", cam_k*10, " mm per 10 deg tick)"));
+echo(str("Pillow blocks (x2): base ", end_t, " x ", 2*pb_hw, " x ", pb_h,
+         ", boss d=", 2*end_r_pb, ", ledge z=", ledge_z,
+         ", M6 at y=+/-", pb_scr_y,
+         ", through-bolt length ", ceil(pb_h + ledge_z), " + nut"));
+echo(str("Drive shaft (approx): ", ceil(L + 10 + shaft_ext),
+         ",  axles M8 x ", ceil(rotor_len + 2*cam_t + 2*nut_room)));
+echo(str("Split hubs: ", n_ch + 1, " caps, ", 2*(n_ch + 1), "x M3x8 socket head + nut",
+         ", screws ", screw_z, " mm above flange face"));
+
+
+
+// ------------------------- helpers ----------------------------------
+// Chamfered cylinder (from the author's ebox-ears-lid library).
+// tc / bc = top / bottom chamfer; r1/r2 or d1/d2 give a taper.
+module ccyl(
+    h,
+    r      = undef,
+    r1     = undef,
+    r2     = undef,
+    d      = undef,
+    d1     = undef,
+    d2     = undef,
+    tc     = 0,
+    bc     = 0,
+    center = true
+) {
+    has_r = !is_undef(r);
+    has_d = !is_undef(d);
+
+    has_r1 = !is_undef(r1);
+    has_r2 = !is_undef(r2);
+    has_d1 = !is_undef(d1);
+    has_d2 = !is_undef(d2);
+
+    assert(
+        !(has_r && has_d),
+        "Provide r or d, but not both."
+    );
+
+    assert(
+        !(has_r1 && has_d1),
+        "Provide r1 or d1, but not both."
+    );
+
+    assert(
+        !(has_r2 && has_d2),
+        "Provide r2 or d2, but not both."
+    );
+
+    assert(h > 0, "h must be greater than zero.");
+    //assert(tc >= 0 && bc >= 0, "tc and bc must be nonnegative.");
+    assert(tc <= h && bc <= h, "tc and bc must not exceed h.");
+
+    let (
+        base_r = has_d ? d / 2 : r,
+
+        end_r1 = has_d1
+            ? d1 / 2
+            : has_r1
+                ? r1
+                : base_r,
+
+        end_r2 = has_d2
+            ? d2 / 2
+            : has_r2
+                ? r2
+                : base_r,
+
+        // A primary radius is needed only when an end radius is omitted.
+        needs_base_r = (!has_r1 && !has_d1) ||
+                       (!has_r2 && !has_d2)
+    ) {
+        assert(
+            !needs_base_r || (!is_undef(base_r) && base_r > 0),
+            "Provide r or d when r1/d1 or r2/d2 is omitted."
+        );
+
+        assert(
+            end_r1 > 0 && end_r2 > 0,
+            "All resulting radii must be greater than zero."
+        );
+
+        assert(
+            bc <= end_r1,
+            "bc must not be greater than r1."
+        );
+
+        assert(
+            tc <= end_r2,
+            "tc must not be greater than r2."
+        );
+
+        points = [
+            [end_r1 - bc, 0],
+            [end_r1,       bc],
+            [end_r2,       h - tc],
+            [end_r2 - tc,  h],
+            [0,            h],
+            [0,            0]
+        ];
+
+        translate(center ? [0, 0, -h / 2] : [0, 0, 0])
+            rotate_extrude()
+                polygon(points);
+    }
+}
+
+module hole_x(d, h) { rotate([0,90,0]) cylinder(d=d, h=h, center=true); }
+module u_cut(r, len) {
+    rotate([0,90,0]) cylinder(r=r, h=len, center=true);
+    translate([-len/2, -r, 0]) cube([len, 2*r, 3*H]);
+}
+module edge_round(r, len) {
+    difference() {
+        translate([-len/2, -0.01, -r]) cube([len, r + 0.01, r + 0.01]);
+        translate([0, r, -r]) hole_x(2*r, len + 2);
+    }
+}
+module axle_positions(r=pcd_min) {
+    for (a=[0:360/n_rollers:359]) rotate(a) translate([r,0,0]) children();
+}
+
+// creates a chamfered cube
+module bar(dims, taper=1, center=false) {
+    w = dims[0]; d = dims[1]; h = dims[2];
+    translate([0,0,(!center) ? h/2 : 0])
+        hull() {
+            cube([w-taper, d-taper, h], center=true);
+            cube([w, d-taper, h-taper], center=true);
+            cube([w-taper, d, h-taper], center=true);
+        }
+}
+module radial_slot(h) {
+    for (a=[0:360/n_rollers:359]) rotate(a) hull()
+        for (r=[pcd_min, pcd_max]) translate([r,0,0])
+            cylinder(d=axle_d+axle_clr, h=h, $fn=32);
+}
+module spiral_slot(h) {
+    st = 5;
+    for (a=[0:360/n_rollers:359], p=[0:st:cam_sweep-st]) hull()
+        for (q=[p, p+st]) rotate(a - q) translate([pcd_min + cam_k*q, 0, 0])
+            cylinder(d=axle_d+axle_clr, h=h, $fn=32);
+}
+module lock_arc_slot(h) {
+    st = 5;
+    for (a=[180/n_rollers:360/n_rollers:359], p=[0:st:cam_sweep-st]) hull()
+        for (q=[p, p+st]) rotate(a - q) translate([lock_r,0,0])
+            cylinder(d=3.4, h=h, $fn=24);
+}
+
+// ------------------------- SPLIT HUB ------------------------------
+// Shaft bore from z=0 to h. flat=0: round; else D with the flat facing +Y.
+module shaft_bore(h, flat=0) {
+    difference() {
+        cylinder(d=bore_d, h=h);
+        if (flat > 0)
+            translate([-bore_d, flat - shaft_d/2 + bore_clr/2, -1]) cube([2*bore_d, bore_d, h + 2]);
+    }
+}
+
+// Built from z=0 to hub_h, split on the XZ plane.
+// side=-1: fixed half (screw heads, part of the flange). side=1: loose cap (nuts).
+module hub_half(side) {
+    difference() {
+        cylinder(r=hub_r, h=hub_h);
+        // keep only the requested half, leaving the clamping gap
+        translate([-hub_r - 1, side > 0 ? -hub_r - 1 : -hub_split/2, -1])
+            cube([2*hub_r + 2, hub_r + 1 + hub_split/2, hub_h + 2]);
+        // shaft bore (a D flat faces the cap, so the cap clamps onto it)
+        translate([0,0,-1]) shaft_bore(hub_h + 2, shaft_flat);
+        for (x=[-screw_x, screw_x]) translate([x, 0, screw_z]) {
+            rotate([90,0,0]) cylinder(d=screw_hole_d, h=2*hub_r + 2, center=true, $fn=24);
+            if (side > 0)   // hex nut pocket, opens upward when printed split face down
+                translate([0, seat_y, 0]) rotate([-90,0,0])
+                    cylinder(d=(nut_af + nut_clr)/cos(30), h=hub_r, $fn=6);
+            else            // head counterbore
+                translate([0, -seat_y, 0]) rotate([90,0,0])
+                    cylinder(d=cbore_d, h=hub_r, $fn=32);
+        }
+    }
+}
+
+// ------------------------- FLANGE (x n_ch+1) -----------------------
+module flange() {
+    difference() {
+        cylinder(r=fl_r, h=fl_t);
+        translate([0,0,-1]) rotate(hub_ang) shaft_bore(fl_t + 2, shaft_flat);
+        translate([0,0,-1]) radial_slot(fl_t + 2);
+        for (a=[180/n_rollers:360/n_rollers:359]) rotate(a)
+            translate([lock_r,0,-1]) cylinder(d=2.6, h=fl_t+2, $fn=24);
+        translate([0,0,-0.01]) cylinder(d1=shaft_d+1, d2=bore_d, h=0.5);
+    }
+    translate([0,0,fl_t]) rotate(hub_ang) hub_half(-1);
+}
+
+// Loose hub cap in place on a flange (assembly view)
+module flange_cap() { translate([0,0,fl_t]) rotate(hub_ang) hub_half(1); }
+
+// Loose hub cap, split face on the bed
+module cap_print() { translate([0,0,-hub_split/2]) rotate([90,0,0]) hub_half(1); }
+
+// ------------------------- CAM DISCS (L + R, not interchangeable) ---
+module cam_disc(bore) {
+    difference() {
+        ccyl(d=2*cam_r, h=cam_t, tc=1, bc=1, center=false);
+        translate([0,0,-1]) cylinder(d=bore, h=cam_t+2);
+        translate([0,0,-1]) spiral_slot(cam_t+2);
+        translate([0,0,-1]) lock_arc_slot(cam_t+2);
+        for (q=[0:10:cam_sweep]) rotate(-q)
+            translate([cam_r-4, -0.4, cam_t-0.6]) cube([5, 0.8, 1]);
+    }
+}
+module cam_l() { cam_disc(shaft_d + bore_clr); }   // sits on shaft
+module cam_r() { cam_disc(2*hub_r + 0.4); }        // over last flange hub + cap
+
+// ------------------------- PILLOW BLOCK (x2) ------------------------
+// Frame: x=0 body outer end face, block extends to -x (into end wall),
+// shaft on X axis at z=0. Cube base flush with body top + round boss
+// around the bearing. Base sits on ledge, M6 screws straight down.
+module pillow_block() {
+    difference() {
+        union() {
+            translate([-end_t/2, 0, -pb_below]) bar([end_t, 2*pb_hw, pb_h], taper=1);
+            translate([-end_t/2, 0, 0]) hole_x(2*end_r_pb, end_t);
+        }
+        // 608 pocket from outer face, 1 mm shoulder inside
+        translate([-brg608_w/2 + 0.01, 0, 0]) hole_x(brg608_od + 2*clr, brg608_w + 0.02);
+        translate([0.5, 0, 0]) hole_x(brg608_od + 1, 1.2);
+        hole_x(shaft_d + 2, 3*end_t);
+        // M6 clearance, heads sit on top of base
+        for (s=[-1,1]) translate([-end_t/2, s*pb_scr_y, -pb_below - 1])
+            cylinder(d=m6_clear, h=pb_h + 2, $fn=32);
+    }
+}
+
+
+module pillow_print() {   // outer face on bed
+    rotate([0,90,0]) pillow_block();
+}
+
+// ------------------------- BODY -------------------------------------
+module body() {
+    difference() {
+        bar([L, body_w, wall_top], taper=2);
+        // U-track + rounded top edges
+        translate([0,0,H]) u_cut(track_r, inner_len);
+        for (s=[-1,1])
+            translate([0, s*track_r, wall_top]) mirror([0, s<0 ? 1 : 0, 0])
+                edge_round(lip_round, inner_len + 0.02);
+        // flange grooves
+        for (i=[0:n_ch])
+            translate([fl_x(i) + fl_t/2, 0, H]) u_cut(groove_r, fl_t + 2.5);
+        // both ends: pillow block pocket down to ledge
+        for (sx=[-1,1]) mirror([sx < 0 ? 1 : 0, 0, 0])
+            translate([L/2 - end_t, -(pb_hw + pb_clr), ledge_z])
+                cube([end_t + 1, 2*(pb_hw + pb_clr), 3*H]);
+        // M6 holes, ledge straight through to bottom, chamfer underneath
+        for (sx=[-1,1], s=[-1,1])
+            translate([sx*(L/2 - end_t/2), s*pb_scr_y, -0.01]) {
+                cylinder(d=m6_body_d, h=ledge_z + 0.02, $fn=32);
+                cylinder(d1=m6_body_d + 1, d2=m6_body_d, h=0.5, $fn=32);
+            }
+        // M5 blind tapped holes from below, 4 corners
+        for (sx=[-1,1], sy=[-1,1])
+            translate([sx*hole_x0, sy*hole_y0, -0.01]) {
+                cylinder(d=tap_d, h=tap_depth, $fn=32);
+                cylinder(d1=tap_d+1, d2=tap_d, h=0.5, $fn=32);
+            }
+    }
+}
+
+
+// ------------------------- ASSEMBLY ---------------------------------
+module bearing_608() {
+    color("silver") difference() {
+        cylinder(d=22, h=7);
+        translate([0,0,-1]) cylinder(d=8, h=9);
+    }
+}
+module washer8() {
+    color("lightgray") difference() {
+        cylinder(d=16, h=washer_t);
+        translate([0,0,-1]) cylinder(d=8.4, h=washer_t+2);
+    }
+}
+module rotor_assembly() {
+    translate([0,0,H]) rotate([0,90,0]) {
+        for (i=[0:n_ch])
+            translate([0,0,fl_x(i)]) {
+                color(i%2 ? "gold" : "orange") flange();
+                color("purple") flange_cap();
+            }
+        color("lime") {
+            translate([0,0,fl_x(0) - cam_t]) rotate(cam_angle) cam_l();
+            translate([0,0,fl_x(n_ch) + fl_t]) rotate(cam_angle) cam_r();
+        }
+        for (j=[0:n_ch-1]) {
+            z0 = fl_x(j) + fl_t + roller_play/2;
+            axle_positions(pcd_set) translate([0,0,z0]) {
+                washer8();
+                for (k=[0:1]) translate([0,0,washer_t + k*brg608_w]) bearing_608();
+                translate([0,0,washer_t + stack_w]) washer8();
+            }
+        }
+        axle_positions(pcd_set) color("gray")
+            translate([0,0,rot_x0 - cam_t - nut_room])
+                cylinder(d=axle_d, h=rotor_len + 2*cam_t + 2*nut_room);
+    }
+}
+module tubes() {
+    for (j=[0:n_ch-1]) color("deepskyblue", 0.5) translate([ch_x(j),0,H]) {
+        rotate([0,90,0]) rotate([0,0,-90])
+            rotate_extrude(angle=180) translate([tube_rc,0]) circle(d=tube_od);
+        for (s=[-1,1]) translate([0, s*tube_rc, 0]) cylinder(d=tube_od, h=fl_r + 25);
+    }
+}
+
+// Everything that lifts out as one unit
+module lift_out(lift=0) {
+    translate([0,0,lift]) {
+        rotor_assembly();
+        // same pillow block at both ends
+        for (sx=[-1,1]) translate([sx*L/2, 0, H]) mirror([sx < 0 ? 1 : 0, 0, 0]) {
+            color("tomato") pillow_block();
+            translate([-brg608_w/2, 0, 0])
+                rotate([0,90,0]) translate([0,0,-brg608_w/2]) bearing_608();
+        }
+        // drive shaft, extended past the +X end for the gearbox
+        color("dimgray") translate([0,0,H]) rotate([0,90,0])
+            translate([0,0,-L/2 - 10]) cylinder(d=shaft_d, h=L + 10 + shaft_ext);
+    }
+}
+
+module assembly() {
+    color("steelblue") body();
+    tubes();
+    lift_out(lift_preview);
+}
+module print_plate() {
+    body();
+    sp = 2*fl_r + 6;
+    for (i=[0:n_ch]) translate([-L/2 + fl_r + i*sp, -body_w/2 - fl_r - 10, 0]) flange();
+    for (i=[0:n_ch]) translate([-L/2 + fl_r + i*sp, -body_w/2 - 2*fl_r - 30, 0]) cap_print();
+    translate([L/2 + cam_r + 10, 0, 0]) cam_l();
+    translate([L/2 + 3*cam_r + 20, 0, 0]) cam_r();
+    for (k=[0:1]) translate([L/2 + 20 + k*60, body_w/2 + 60, 0]) pillow_print();
+}
+
+// ------------------------- render -----------------------------------
+if      (part=="assembly")    assembly();
+else if (part=="body")        body();
+else if (part=="pillow")      pillow_print();
+else if (part=="cam_l")       cam_l();
+else if (part=="cam_r")       cam_r();
+else if (part=="flange")      flange();
+else if (part=="cap")         cap_print();
+else if (part=="print_plate") print_plate();
