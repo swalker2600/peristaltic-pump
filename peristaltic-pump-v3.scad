@@ -369,17 +369,20 @@ module flange_cap() { translate([0,0,fl_t]) rotate(hub_ang) hub_half(1); }
 module cap_print() { translate([0,0,-hub_split/2]) rotate([90,0,0]) hub_half(1); }
 
 // ------------------------- CAM DISCS (L + R, not interchangeable) ---
-module cam_disc(bore) {
+// Tick marks go on the face that points away from the rotor when
+// assembled: +Z for cam_r, -Z for cam_l.
+module cam_disc(bore, ticks_top=true) {
     difference() {
         ccyl(d=2*cam_r, h=cam_t, tc=1, bc=1, center=false);
         translate([0,0,-1]) cylinder(d=bore, h=cam_t+2);
         translate([0,0,-1]) spiral_slot(cam_t+2);
         translate([0,0,-1]) lock_arc_slot(cam_t+2);
         for (q=[0:10:cam_sweep]) rotate(-q)
-            translate([cam_r-4, -0.4, cam_t-0.6]) cube([5, 0.8, 1]);
+            translate([cam_r-4, -0.4, ticks_top ? cam_t-0.6 : -0.4]) cube([5, 0.8, 1]);
     }
 }
-module cam_l() { cam_disc(shaft_d + bore_clr); }   // sits on shaft
+module cam_l() { cam_disc(shaft_d + bore_clr, ticks_top=false); }  // sits on shaft
+module cam_l_print() { translate([0,0,cam_t]) rotate([180,0,0]) cam_l(); }  // ticks up
 module cam_r() { cam_disc(2*hub_r + 0.4); }        // over last flange hub + cap
 
 // ------------------------- PILLOW BLOCK (x2) ------------------------
@@ -510,7 +513,7 @@ module print_plate() {
     sp = 2*fl_r + 6;
     for (i=[0:n_ch]) translate([-L/2 + fl_r + i*sp, -body_w/2 - fl_r - 10, 0]) flange();
     for (i=[0:n_ch]) translate([-L/2 + fl_r + i*sp, -body_w/2 - 2*fl_r - 30, 0]) cap_print();
-    translate([L/2 + cam_r + 10, 0, 0]) cam_l();
+    translate([L/2 + cam_r + 10, 0, 0]) cam_l_print();
     translate([L/2 + 3*cam_r + 20, 0, 0]) cam_r();
     for (k=[0:1]) translate([L/2 + 20 + k*60, body_w/2 + 60, 0]) pillow_print();
 }
@@ -519,7 +522,7 @@ module print_plate() {
 if      (part=="assembly")    assembly();
 else if (part=="body")        body();
 else if (part=="pillow")      pillow_print();
-else if (part=="cam_l")       cam_l();
+else if (part=="cam_l")       cam_l_print();
 else if (part=="cam_r")       cam_r();
 else if (part=="flange")      flange();
 else if (part=="cap")         cap_print();
