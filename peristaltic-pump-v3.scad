@@ -11,13 +11,14 @@
 // Self-contained: no external libraries needed.
 
 /* [Render selection] */
-part = "assembly"; // [assembly, body, pillow, cam_l, cam_r, flange, cap, print_plate]
+part = "assembly"; // [assembly, body, pillow, cam_l, cam_r, flange, cap, collar, print_plate]
 lift_preview   = 80;     // assembly: raise lift-out unit (e.g. 80)
+cam_preview    = -1;     // assembly: -1 = show the occlusion setting; else cam angle, 0 (rollers in) to cam_sweep (fully out)
 
 /* [Tubing] */
 tube_od        = 10;
 tube_wall      = 1.5;
-occlusion      = 0.80;
+occlusion      = 1.2;   // 1 = tube just closed (gap = 2 walls); 1.2 = walls squeezed 20%
 
 /* [Channels] */
 n_ch           = 8;
@@ -30,10 +31,10 @@ n_rollers      = 3;
 brg608_od      = 22;
 brg608_w       = 7;
 axle_d         = 8;
-axle_clr       = 0.2;
+axle_clr       = 0.244; // 8 mm rod fits an 8.244 hole (test print)
 flange_extra_d = 8;
 shaft_d        = 8;
-bore_clr       = 0.2;   // added to shaft_d for the bore
+bore_clr       = 0.244; // added to shaft_d for the bore (8.244 fits, test print)
 shaft_flat     = 0;     // 0 = round bore; else D shaft, flat to opposite side (e.g. 7)
 
 /* [Split clamp hub] */
@@ -53,14 +54,21 @@ seat_y         = 2.8;   // split plane to head / nut seats
 hub_min_wall   = 0.7;   // min wall around the counterbore along the hub
 
 /* [Radial occlusion cam] */
-pcd_min        = 25;    // rollers retracted: zero compression (tube loading)
-pcd_max        = 28;    // rollers fully extended
+pcd_min        = 25;    // rollers retracted: tube loose, rollers just touch it (loading)
+pcd_max        = 33;    // rollers fully extended: sets the most occlusion the cams can reach
 cam_t          = 5;
 cam_sweep      = 60;    // degrees of cam rotation for full travel
 cam_margin     = 4;
 lock_r         = 17.9;  // radius of M3 cam lock screws -- decrease if using more than 2 rollers
 
-nut_room       = 8;     // M8 nut + washer outside each cam
+/* [Axle collars] */
+// Printed collars hold the plain 8 mm rod axles in place, one outside each cam.
+// Each has two radial 2.8 mm holes, 90 deg apart, for M3 grub screws.
+collar_d       = 18;    // collar OD
+collar_w       = 9;     // collar width
+collar_bore    = axle_d + axle_clr;   // bore for the 8 mm rod
+collar_scr_d   = 2.8;   // M3 grub screw hole (screw taps its own thread)
+collar_gap     = 1;     // running gap between collar and end wall
 
 /* [Housing] */
 end_t          = 12;
@@ -70,7 +78,7 @@ groove_clr     = 1.5;
 hub_end_gap    = 2;
 side_extra     = 7;     // body top (and pillow block top) above shaft centre
 lip_round      = 4;     // radius on track top edge (tube side)
-clr            = 0.05;
+brg_fit        = 0.224; // added to brg608_od for the 608 pockets (22.224 fits, test print)
 brg_wall       = 5;     // wall around 608 in pillow block boss
 
 /* [Pillow blocks (x2, both ends)] */
@@ -100,10 +108,11 @@ ch_w       = stack_w + 2*washer_t + roller_play;
 roller_d   = brg608_od;
 roll_out_r = pcd_max + roller_d/2;
 fl_r       = roll_out_r + flange_extra_d/2;
-track_r    = pcd_min + roller_d/2 + 2*tube_wall;
+track_r    = pcd_min + roller_d/2 + tube_od;     // full tube OD of gap at pcd_min
 groove_r   = fl_r + groove_clr;
 pitch      = fl_t + ch_w;
 rotor_len  = (n_ch+1)*fl_t + n_ch*ch_w;
+nut_room   = collar_w + collar_gap;          // axle end room outside each cam
 left_clear = cam_t + nut_room;
 right_clear= max(ch_w, cam_t + nut_room) + hub_end_gap;
 inner_len  = left_clear + rotor_len + right_clear;
@@ -116,8 +125,13 @@ tube_rc    = track_r - tube_od/2;
 
 cam_r      = pcd_max + (axle_d + axle_clr)/2 + cam_margin;
 cam_k      = (pcd_max - pcd_min)/cam_sweep;
-pcd_set    = pcd_min + 2*tube_wall*(1 - occlusion);
+function roller_gap(pcd) = track_r - roller_d/2 - pcd;   // roller to track
+function pcd_for(occ)     = track_r - roller_d/2 - 2*tube_wall*(2 - occ);
+occ_max    = 2 - roller_gap(pcd_max)/(2*tube_wall);   // most occlusion the cams reach
+pcd_set    = pcd_for(occlusion);
 cam_angle  = (pcd_set - pcd_min)/cam_k;
+view_ang   = cam_preview < 0 ? cam_angle : min(cam_preview, cam_sweep);  // assembly view
+view_pcd   = pcd_min + cam_k*view_ang;
 
 end_r_pb   = brg608_od/2 + brg_wall;
 
@@ -152,8 +166,18 @@ assert(pcd_min*sin(180/n_rollers) - screw_x > roller_d/2 + 1,
 assert(shaft_flat == 0 || (shaft_flat > shaft_d/2 && shaft_flat < shaft_d),
        "shaft_flat must be between half the shaft diameter and the diameter");
 assert(pcd_set >= pcd_min && pcd_set <= pcd_max, "Occlusion setting outside cam range");
+assert(occ_max >= 1, "pcd_max too small: rollers cannot close the tube");
+assert(roller_gap(pcd_max) > 0.5, "pcd_max too big: rollers nearly touch the track");
 assert(lock_r + 1.7 < pcd_min - (axle_d+axle_clr)/2 - 1, "Lock slot hits axle slot");
 assert(lock_r - 1.7 > hub_r + 0.5, "Lock slot inside hub");
+// axle collars (outside each cam)
+assert(2*pcd_min*sin(180/n_rollers) > collar_d + 1, "Axle collars hit each other");
+assert(pcd_min - collar_d/2 > hub_r + 0.5, "Axle collars hit the last flange hub");
+assert(norm([pcd_min - lock_r*cos(180/n_rollers), lock_r*sin(180/n_rollers)])
+       > collar_d/2 + 5.5/2 + 0.5, "Axle collars hit cam lock screw heads");
+assert(pcd_max + collar_d/2 < track_r - 1, "Axle collars rub U-track");
+assert(collar_scr_d + 2 < collar_w, "Collar too narrow for its screw holes");
+assert((collar_d - collar_bore)/2 >= 3, "Collar wall too thin to hold M3 screws");
 assert(cam_r < track_r - 2, "Cam disc rubs U-track");
 assert(lip_round <= side_extra, "Edge round bigger than straight wall above H");
 assert(tap_depth < wall_top - 3, "Tapped hole breaks through top");
@@ -165,14 +189,18 @@ assert(pb_hw + pb_clr < body_w/2 - 4, "Pillow pocket too wide for body");
 assert(pb_scr_y + m6_body_d/2 + 3 < hole_y0 - tap_d/2, "Pillow M6 holes hit corner M5 holes");
 
 echo(str("Shaft height ", H, ", body ", L, " x ", body_w, " x ", wall_top));
-echo(str("Occlusion ", occlusion*100, "%: roller PCD ", pcd_set,
+echo(str("Roller gap to track: ", roller_gap(pcd_min), " mm retracted (tube OD ", tube_od,
+         "), ", roller_gap(pcd_max), " mm fully out = ", round(occ_max*100), "% occlusion max"));
+echo(str("Occlusion ", occlusion*100, "%: roller PCD ", pcd_set, ", gap ", roller_gap(pcd_set),
          ", turn cams ", cam_angle, " deg (", cam_k*10, " mm per 10 deg tick)"));
 echo(str("Pillow blocks (x2): base ", end_t, " x ", 2*pb_hw, " x ", pb_h,
          ", boss d=", 2*end_r_pb, ", ledge z=", ledge_z,
          ", M6 at y=+/-", pb_scr_y,
          ", through-bolt length ", ceil(pb_h + ledge_z), " + nut"));
 echo(str("Drive shaft (approx): ", ceil(L + 10 + shaft_ext),
-         ",  axles M8 x ", ceil(rotor_len + 2*cam_t + 2*nut_room)));
+         ",  axles 8 mm rod x ", ceil(rotor_len + 2*cam_t + 2*collar_w),
+         " + ", 2*n_rollers, " printed collars ", collar_d, " x ", collar_w,
+         " with ", 4*n_rollers, "x M3 grub screws"));
 echo(str("Split hubs: ", n_ch + 1, " caps, ", 2*(n_ch + 1), "x M3x8 socket head + nut",
          ", screws ", screw_z, " mm above flange face"));
 
@@ -396,7 +424,7 @@ module pillow_block() {
             translate([-end_t/2, 0, 0]) hole_x(2*end_r_pb, end_t);
         }
         // 608 pocket from outer face, 1 mm shoulder inside
-        translate([-brg608_w/2 + 0.01, 0, 0]) hole_x(brg608_od + 2*clr, brg608_w + 0.02);
+        translate([-brg608_w/2 + 0.01, 0, 0]) hole_x(brg608_od + brg_fit, brg608_w + 0.02);
         translate([0.5, 0, 0]) hole_x(brg608_od + 1, 1.2);
         hole_x(shaft_d + 2, 3*end_t);
         // M6 clearance, heads sit on top of base
@@ -455,6 +483,19 @@ module washer8() {
         translate([0,0,-1]) cylinder(d=8.4, h=washer_t+2);
     }
 }
+// ------------------------- AXLE COLLAR (x2 per axle) ---------------
+// Printed flat. Two radial M3 grub screw holes, 90 deg apart, at mid width.
+module collar() {
+    difference() {
+        cylinder(d=collar_d, h=collar_w);
+        translate([0,0,-1]) cylinder(d=collar_bore, h=collar_w + 2);
+        for (a=[0, 90]) rotate(a) translate([0,0,collar_w/2])
+            rotate([0,90,0]) cylinder(d=collar_scr_d, h=collar_d, $fn=24);
+        for (z=[0, collar_w]) translate([0,0,z])   // bore chamfers
+            cylinder(d1=collar_bore + (z ? -0.01 : 1), d2=collar_bore + (z ? 1 : -0.01), h=0.5, center=true);
+    }
+}
+module collar8() { color("darkgray") collar(); }
 module rotor_assembly() {
     translate([0,0,H]) rotate([0,90,0]) {
         for (i=[0:n_ch])
@@ -463,20 +504,24 @@ module rotor_assembly() {
                 color("purple") flange_cap();
             }
         color("lime") {
-            translate([0,0,fl_x(0) - cam_t]) rotate(cam_angle) cam_l();
-            translate([0,0,fl_x(n_ch) + fl_t]) rotate(cam_angle) cam_r();
+            translate([0,0,fl_x(0) - cam_t]) rotate(view_ang) cam_l();
+            translate([0,0,fl_x(n_ch) + fl_t]) rotate(view_ang) cam_r();
         }
         for (j=[0:n_ch-1]) {
             z0 = fl_x(j) + fl_t + roller_play/2;
-            axle_positions(pcd_set) translate([0,0,z0]) {
+            axle_positions(view_pcd) translate([0,0,z0]) {
                 washer8();
                 for (k=[0:1]) translate([0,0,washer_t + k*brg608_w]) bearing_608();
                 translate([0,0,washer_t + stack_w]) washer8();
             }
         }
-        axle_positions(pcd_set) color("gray")
-            translate([0,0,rot_x0 - cam_t - nut_room])
-                cylinder(d=axle_d, h=rotor_len + 2*cam_t + 2*nut_room);
+        axle_positions(view_pcd) color("gray")
+            translate([0,0,rot_x0 - cam_t - collar_w])
+                cylinder(d=axle_d, h=rotor_len + 2*cam_t + 2*collar_w);
+        // shaft collars on the axle ends, outside each cam
+        axle_positions(view_pcd)
+            for (z=[rot_x0 - cam_t - collar_w, rot_x0 + rotor_len + cam_t])
+                translate([0,0,z]) collar8();
     }
 }
 module tubes() {
@@ -516,6 +561,7 @@ module print_plate() {
     translate([L/2 + cam_r + 10, 0, 0]) cam_l_print();
     translate([L/2 + 3*cam_r + 20, 0, 0]) cam_r();
     for (k=[0:1]) translate([L/2 + 20 + k*60, body_w/2 + 60, 0]) pillow_print();
+    for (k=[0:2*n_rollers-1]) translate([L/2 + 20 + k*(collar_d + 4), body_w/2 + 110, 0]) collar();
 }
 
 // ------------------------- render -----------------------------------
@@ -526,4 +572,5 @@ else if (part=="cam_l")       cam_l_print();
 else if (part=="cam_r")       cam_r();
 else if (part=="flange")      flange();
 else if (part=="cap")         cap_print();
+else if (part=="collar")      collar();
 else if (part=="print_plate") print_plate();

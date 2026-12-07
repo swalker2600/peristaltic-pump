@@ -30,6 +30,7 @@ Open `peristaltic-pump-v3.scad`, set `part`, render and export.
 | `"cam_l"`, `"cam_r"` | Left and right occlusion cam discs (not interchangeable) |
 | `"flange"` | Rotor flange with the fixed half of its clamp hub |
 | `"cap"` | Loose half of a clamp hub |
+| `"collar"` | Axle collar (print six) |
 | `"print_plate"` | Printable parts laid out together |
 
 Every setting has a comment label in the file and appears in the OpenSCAD
@@ -40,11 +41,15 @@ chosen occlusion, shaft and axle lengths, and hub screw count for your settings.
 
 - **Channels:** 8 by default (`n_ch`), for 10 mm OD tubing with a 1.5 mm wall.
 - **Rotor:** a stack of flanges on an 8 mm shaft, with 3 rollers per channel.
-  Each roller is a pair of 608 bearings on an M8 axle.
+  Each roller is a pair of 608 bearings on a plain 8 mm rod axle, held in
+  place by a printed collar outside each cam, locked with two M3 grub
+  screws.
 - **Radial cam occlusion:** the axles ride in radial slots in the flanges and
   spiral slots in the two cam discs. Turning the cams moves all rollers in or
-  out together, from zero compression for loading tubes to full occlusion.
-  Tick marks on the cams are 0.5 mm of roller travel per 10 degrees. M3 screws
+  out together, from a loose tube for loading to past full occlusion.
+  `occlusion = 1` just closes the tube; 1.2 (the default) squeezes the walls 20%.
+  Tick marks on the cams are 10 degrees apart (about 1.3 mm of roller travel
+  each with the default settings). M3 screws
   in arc slots lock the cams in place.
 - **Split clamp hubs:** each flange grips the shaft with a two-part hub, split
   lengthwise and pulled together by one M3 x 8 screw and nut on each side of
@@ -65,9 +70,9 @@ chosen occlusion, shaft and axle lengths, and hub screw count for your settings.
 |---|---|
 | 608 bearings (rollers) | 48 |
 | 608 bearings (pillow blocks) | 2 |
-| 8 mm drive shaft, about 280 mm | 1 |
-| M8 threaded rod axles, about 200 mm | 3 |
-| M8 nuts and washers (outside each cam) | 6 each |
+| 8 mm drive shaft, about 282 mm | 1 |
+| 8 mm rod axles, about 202 mm | 3 |
+| M3 x 5 grub screws (printed axle collars) | 12 |
 | M8 washers, 1.4 mm (between roller bearings and flanges) | 48 |
 | M3 x 8 socket head screws and nuts (clamp hubs) | 18 each |
 | M3 screws (cam locks) | 6 |
