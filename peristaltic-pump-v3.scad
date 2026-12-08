@@ -450,8 +450,8 @@ module pillow_block() {
 }
 
 
-module pillow_print() {   // outer face on bed
-    rotate([0,90,0]) pillow_block();
+module pillow_print() {   // inner face on bed, bearing pocket facing up
+    translate([0,0,end_t]) rotate([0,-90,0]) pillow_block();
 }
 
 // ------------------------- BODY -------------------------------------
