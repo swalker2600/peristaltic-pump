@@ -18,7 +18,7 @@ cam_preview    = -1;     // assembly: -1 = show the occlusion setting; else cam 
 /* [Tubing] */
 tube_od        = 10;
 tube_wall      = 1.5;
-occlusion      = 1.2;   // 1 = tube just closed (gap = 2 walls); 1.2 = walls squeezed 20%
+occlusion      = 1.2;   // 0 = tube loose (gap = tube OD), 1 = just closed (gap = 2 walls), 1.2 = walls squeezed 20%
 
 /* [Channels] */
 n_ch           = 8;
@@ -63,11 +63,13 @@ lock_r         = 17.9;  // radius of M3 cam lock screws -- decrease if using mor
 
 /* [Axle collars] */
 // Printed collars hold the plain 8 mm rod axles in place, one outside each cam.
-// Each has two radial 2.8 mm holes, 90 deg apart, for M3 grub screws.
+// Each has two radial 2.8 mm holes, 90 deg apart, for M3 x 6 socket head screws.
 collar_d       = 18;    // collar OD
 collar_w       = 9;     // collar width
 collar_bore    = axle_d + axle_clr;   // bore for the 8 mm rod
-collar_scr_d   = 2.8;   // M3 grub screw hole (screw taps its own thread)
+collar_scr_d   = 2.8;   // M3 screw hole (screw taps its own thread)
+collar_head_d  = 5.5;   // M3 socket head diameter
+collar_head_h  = 3;     // M3 socket head height (sticks out past the collar)
 collar_gap     = 1;     // running gap between collar and end wall
 
 /* [Housing] */
@@ -126,8 +128,12 @@ tube_rc    = track_r - tube_od/2;
 cam_r      = pcd_max + (axle_d + axle_clr)/2 + cam_margin;
 cam_k      = (pcd_max - pcd_min)/cam_sweep;
 function roller_gap(pcd) = track_r - roller_d/2 - pcd;   // roller to track
-function pcd_for(occ)     = track_r - roller_d/2 - 2*tube_wall*(2 - occ);
-occ_max    = 2 - roller_gap(pcd_max)/(2*tube_wall);   // most occlusion the cams reach
+// occlusion -> roller gap: 0..1 closes the tube from loose to just shut,
+// above 1 squeezes the two walls (1.2 = 20%)
+function gap_for(occ)     = occ <= 1 ? tube_od - occ*(tube_od - 2*tube_wall)
+                                     : 2*tube_wall*(2 - occ);
+function pcd_for(occ)     = track_r - roller_d/2 - gap_for(occ);
+occ_max    = 2 - roller_gap(pcd_max)/(2*tube_wall);   // most occlusion the cams reach (> 1)
 pcd_set    = pcd_for(occlusion);
 cam_angle  = (pcd_set - pcd_min)/cam_k;
 view_ang   = cam_preview < 0 ? cam_angle : min(cam_preview, cam_sweep);  // assembly view
@@ -161,10 +167,13 @@ assert(hardware_r <= hub_r, "Hub screw heads stick out past hub_r");
 assert(hub_split > 0 && hub_split < 2*seat_y, "Invalid hub_split");
 assert(screw_z - cbore_d/2 >= cam_t + hub_min_wall, "Hub screw hidden under cam_r");
 assert(screw_z + cbore_d/2 <= hub_h - hub_min_wall, "Hub screw too close to next flange");
-assert(pcd_min*sin(180/n_rollers) - screw_x > roller_d/2 + 1,
-       "Rollers block hex key access to hub screws");
+// Hex key path to the hub screws, with the cams turned fully out (pcd_max) so
+// the rollers are as far from the shaft as they go. 2.5 mm key for M3.
+assert(pcd_max*sin(180/n_rollers) - screw_x - 2.5/2 > roller_d/2 + 0.5,
+       "Rollers block hex key access to hub screws, even with the cams fully out");
 assert(shaft_flat == 0 || (shaft_flat > shaft_d/2 && shaft_flat < shaft_d),
        "shaft_flat must be between half the shaft diameter and the diameter");
+assert(occlusion >= 0, "occlusion must be 0 or more");
 assert(pcd_set >= pcd_min && pcd_set <= pcd_max, "Occlusion setting outside cam range");
 assert(occ_max >= 1, "pcd_max too small: rollers cannot close the tube");
 assert(roller_gap(pcd_max) > 0.5, "pcd_max too big: rollers nearly touch the track");
@@ -178,6 +187,13 @@ assert(norm([pcd_min - lock_r*cos(180/n_rollers), lock_r*sin(180/n_rollers)])
 assert(pcd_max + collar_d/2 < track_r - 1, "Axle collars rub U-track");
 assert(collar_scr_d + 2 < collar_w, "Collar too narrow for its screw holes");
 assert((collar_d - collar_bore)/2 >= 3, "Collar wall too thin to hold M3 screws");
+// collar screw heads can point any way as the axle turns: check the worst case
+collar_reach = collar_d/2 + collar_head_h;          // head top from axle centre
+assert(norm([pcd_max + collar_reach, collar_head_d/2]) < track_r - 0.5,
+       "Collar screw heads hit the U-track: lower pcd_max or use grub screws");
+assert(pcd_min - collar_reach > hub_r + 0.5, "Collar screw heads hit the last flange hub");
+assert(norm([pcd_min - lock_r*cos(180/n_rollers), lock_r*sin(180/n_rollers)])
+       > collar_reach + 5.5/2 + 0.5, "Collar screw heads hit cam lock screw heads");
 assert(cam_r < track_r - 2, "Cam disc rubs U-track");
 assert(lip_round <= side_extra, "Edge round bigger than straight wall above H");
 assert(tap_depth < wall_top - 3, "Tapped hole breaks through top");
@@ -200,7 +216,7 @@ echo(str("Pillow blocks (x2): base ", end_t, " x ", 2*pb_hw, " x ", pb_h,
 echo(str("Drive shaft (approx): ", ceil(L + 10 + shaft_ext),
          ",  axles 8 mm rod x ", ceil(rotor_len + 2*cam_t + 2*collar_w),
          " + ", 2*n_rollers, " printed collars ", collar_d, " x ", collar_w,
-         " with ", 4*n_rollers, "x M3 grub screws"));
+         " with ", 4*n_rollers, "x M3 x 6 socket head screws"));
 echo(str("Split hubs: ", n_ch + 1, " caps, ", 2*(n_ch + 1), "x M3x8 socket head + nut",
          ", screws ", screw_z, " mm above flange face"));
 
@@ -484,7 +500,7 @@ module washer8() {
     }
 }
 // ------------------------- AXLE COLLAR (x2 per axle) ---------------
-// Printed flat. Two radial M3 grub screw holes, 90 deg apart, at mid width.
+// Printed flat. Two radial M3 screw holes, 90 deg apart, at mid width.
 module collar() {
     difference() {
         cylinder(d=collar_d, h=collar_w);

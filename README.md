@@ -42,20 +42,21 @@ chosen occlusion, shaft and axle lengths, and hub screw count for your settings.
 - **Channels:** 8 by default (`n_ch`), for 10 mm OD tubing with a 1.5 mm wall.
 - **Rotor:** a stack of flanges on an 8 mm shaft, with 3 rollers per channel.
   Each roller is a pair of 608 bearings on a plain 8 mm rod axle, held in
-  place by a printed collar outside each cam, locked with two M3 grub
-  screws.
+  place by a printed collar outside each cam, locked with two M3
+  socket head screws.
 - **Radial cam occlusion:** the axles ride in radial slots in the flanges and
   spiral slots in the two cam discs. Turning the cams moves all rollers in or
   out together, from a loose tube for loading to past full occlusion.
-  `occlusion = 1` just closes the tube; 1.2 (the default) squeezes the walls 20%.
+  `occlusion = 0` leaves the tube loose, 1 just closes it, and 1.2 (the
+  default) squeezes the walls 20%.
   Tick marks on the cams are 10 degrees apart (about 1.3 mm of roller travel
   each with the default settings). M3 screws
   in arc slots lock the cams in place.
 - **Split clamp hubs:** each flange grips the shaft with a two-part hub, split
   lengthwise and pulled together by one M3 x 8 screw and nut on each side of
   the shaft. The screw heads face the gaps between rollers so a hex key can
-  reach them. This hub design comes from
-  [gearboxMaker](https://github.com/swalker2600/gearboxMaker).
+  reach them; turn the cams fully out first to give the key the most room.
+  This hub design comes from [gearboxMaker](https://github.com/swalker2600/gearboxMaker).
 - **Pillow blocks:** identical blocks on both ends hold the shaft in 608
   bearings, sit flush with the top of the body and fasten down with two M6
   screws each. Remove those four screws and the rotor and its bearings lift
@@ -72,7 +73,7 @@ chosen occlusion, shaft and axle lengths, and hub screw count for your settings.
 | 608 bearings (pillow blocks) | 2 |
 | 8 mm drive shaft, about 282 mm | 1 |
 | 8 mm rod axles, about 202 mm | 3 |
-| M3 x 5 grub screws (printed axle collars) | 12 |
+| M3 x 6 socket head screws (printed axle collars) | 12 |
 | M8 washers, 1.4 mm (between roller bearings and flanges) | 48 |
 | M3 x 8 socket head screws and nuts (clamp hubs) | 18 each |
 | M3 screws (cam locks) | 6 |
