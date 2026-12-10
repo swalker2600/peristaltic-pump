@@ -11,7 +11,7 @@
 // Self-contained: no external libraries needed.
 
 /* [Render selection] */
-part = "assembly"; // [assembly, body, pillow, cam_l, cam_r, flange, cap, collar, print_plate]
+part = "assembly"; // [assembly, body, pillow, cam_l, cam_r, flange, cap, collar, wrench, print_plate]
 lift_preview   = 80;     // assembly: raise lift-out unit (e.g. 80)
 cam_preview    = -1;     // assembly: -1 = show the occlusion setting; else cam angle, 0 (rollers in) to cam_sweep (fully out)
 
@@ -59,7 +59,15 @@ pcd_max        = 33;    // rollers fully extended: sets the most occlusion the c
 cam_t          = 5;
 cam_sweep      = 60;    // degrees of cam rotation for full travel
 cam_margin     = 4;
-lock_r         = 17.9;  // radius of M3 cam lock screws -- decrease if using more than 2 rollers
+lock_r         = 22;    // radius of the M3 cam lock screws (heads must clear the pillow block boss)
+lock_ang       = -1;    // lock screw angle from a roller, deg; -1 = auto (best clearance from the axle slots)
+
+/* [Cam grip + wrench] */
+cam_teeth      = 40;    // notches round the cam rim, for the wrench
+notch_d        = 4;     // notch diameter (centred on the rim)
+wrench_arc     = 70;    // how much of the rim the wrench grips, deg
+wrench_t       = 8;     // wrench thickness (pegs are cam_t - 0.5 tall)
+wrench_len     = 90;    // handle length past the rim
 
 /* [Axle collars] */
 // Printed collars hold the plain 8 mm rod axles in place, one outside each cam.
@@ -125,7 +133,26 @@ body_w     = 2*(groove_r + side_wall);
 wall_top   = H + side_extra;
 tube_rc    = track_r - tube_od/2;
 
-cam_r      = pcd_max + (axle_d + axle_clr)/2 + cam_margin;
+cam_r_min  = pcd_max + (axle_d + axle_clr)/2 + cam_margin;   // smallest cam that covers the slots
+cam_r      = fl_r;     // cams match the flanges so their rims stand above the body
+// Lock slots: the clearance from a lock slot (top end at angle a0, sweeping
+// back cam_sweep deg) to the axle slots, sampled every 2 deg.
+slot_rad   = (axle_d + axle_clr)/2;
+function lock_clear(a0) = min([for (j=[0:n_rollers-1], p=[0:2:cam_sweep], q=[0:2:cam_sweep])
+    let(t1 = a0 - p + j*360/n_rollers, r2 = pcd_min + (pcd_max - pcd_min)/cam_sweep*q)
+    norm([lock_r*cos(t1) - r2*cos(-q), lock_r*sin(t1) - r2*sin(-q)])]);
+// distance from a lock screw at angle a to the nearest axle, rollers in or out
+function lock_axle_at(a) = min([for (j=[0,1], r=[pcd_min, pcd_max])
+    norm([lock_r*cos(a) - r*cos(j*360/n_rollers), lock_r*sin(a) - r*sin(j*360/n_rollers)])]);
+// auto angle: best of the worst margin, to the axle slots and to the collars
+// (collar screw heads included)
+lock_need_slot   = slot_rad + 1.7 + 1;
+lock_need_collar = collar_d/2 + collar_head_h + 5.5/2 + 0.5;
+lock_cands = [for (a=[0:1:360/n_rollers])
+    [min(lock_clear(a) - lock_need_slot, lock_axle_at(a) - lock_need_collar), a]];
+lock_best  = max([for (c=lock_cands) c[0]]);
+lock_a0    = lock_ang >= 0 ? lock_ang
+           : [for (c=lock_cands) if (c[0] == lock_best) c[1]][0];
 cam_k      = (pcd_max - pcd_min)/cam_sweep;
 function roller_gap(pcd) = track_r - roller_d/2 - pcd;   // roller to track
 // occlusion -> roller gap: 0..1 closes the tube from loose to just shut,
@@ -177,13 +204,16 @@ assert(occlusion >= 0, "occlusion must be 0 or more");
 assert(pcd_set >= pcd_min && pcd_set <= pcd_max, "Occlusion setting outside cam range");
 assert(occ_max >= 1, "pcd_max too small: rollers cannot close the tube");
 assert(roller_gap(pcd_max) > 0.5, "pcd_max too big: rollers nearly touch the track");
-assert(lock_r + 1.7 < pcd_min - (axle_d+axle_clr)/2 - 1, "Lock slot hits axle slot");
+assert(lock_clear(lock_a0) > lock_need_slot,
+       "Lock slots hit the axle slots or sit too near the collars: try another lock_r, or a bigger pcd_min");
+assert(lock_r - 5.5/2 > end_r_pb + 0.5,
+       "Cam lock screw heads hide behind the pillow block boss: raise lock_r");
 assert(lock_r - 1.7 > hub_r + 0.5, "Lock slot inside hub");
 // axle collars (outside each cam)
 assert(2*pcd_min*sin(180/n_rollers) > collar_d + 1, "Axle collars hit each other");
 assert(pcd_min - collar_d/2 > hub_r + 0.5, "Axle collars hit the last flange hub");
-assert(norm([pcd_min - lock_r*cos(180/n_rollers), lock_r*sin(180/n_rollers)])
-       > collar_d/2 + 5.5/2 + 0.5, "Axle collars hit cam lock screw heads");
+lock_axle  = lock_axle_at(lock_a0);
+assert(lock_axle > collar_d/2 + 5.5/2 + 0.5, "Axle collars hit cam lock screw heads");
 assert(pcd_max + collar_d/2 < track_r - 1, "Axle collars rub U-track");
 assert(collar_scr_d + 2 < collar_w, "Collar too narrow for its screw holes");
 assert((collar_d - collar_bore)/2 >= 3, "Collar wall too thin to hold M3 screws");
@@ -192,9 +222,10 @@ collar_reach = collar_d/2 + collar_head_h;          // head top from axle centre
 assert(norm([pcd_max + collar_reach, collar_head_d/2]) < track_r - 0.5,
        "Collar screw heads hit the U-track: lower pcd_max or use grub screws");
 assert(pcd_min - collar_reach > hub_r + 0.5, "Collar screw heads hit the last flange hub");
-assert(norm([pcd_min - lock_r*cos(180/n_rollers), lock_r*sin(180/n_rollers)])
-       > collar_reach + 5.5/2 + 0.5, "Collar screw heads hit cam lock screw heads");
-assert(cam_r < track_r - 2, "Cam disc rubs U-track");
+assert(lock_axle > collar_reach + 5.5/2 + 0.5, "Collar screw heads hit cam lock screw heads");
+assert(cam_r >= cam_r_min, "Cams too small to cover the axle slots");
+assert(cam_r < groove_r - 1, "Cams rub their body grooves");
+assert(notch_d/2 < cam_r - (pcd_max + slot_rad) - 2, "Cam notches cut into the axle slots");
 assert(lip_round <= side_extra, "Edge round bigger than straight wall above H");
 assert(tap_depth < wall_top - 3, "Tapped hole breaks through top");
 // pillow blocks
@@ -217,6 +248,9 @@ echo(str("Drive shaft (approx): ", ceil(L + 10 + shaft_ext),
          ",  axles 8 mm rod x ", ceil(rotor_len + 2*cam_t + 2*collar_w),
          " + ", 2*n_rollers, " printed collars ", collar_d, " x ", collar_w,
          " with ", 4*n_rollers, "x M3 x 6 socket head screws"));
+echo(str("Cam lock screws at r=", lock_r, ", ", lock_a0, " deg from a roller, ",
+         lock_clear(lock_a0) - slot_rad - 1.7, " mm clear of the axle slots, heads ",
+         lock_r - 5.5/2 - end_r_pb, " mm clear of the pillow boss"));
 echo(str("Split hubs: ", n_ch + 1, " caps, ", 2*(n_ch + 1), "x M3x8 socket head + nut",
          ", screws ", screw_z, " mm above flange face"));
 
@@ -356,7 +390,7 @@ module spiral_slot(h) {
 }
 module lock_arc_slot(h) {
     st = 5;
-    for (a=[180/n_rollers:360/n_rollers:359], p=[0:st:cam_sweep-st]) hull()
+    for (a=[lock_a0:360/n_rollers:359+lock_a0], p=[0:st:cam_sweep-st]) hull()
         for (q=[p, p+st]) rotate(a - q) translate([lock_r,0,0])
             cylinder(d=3.4, h=h, $fn=24);
 }
@@ -399,7 +433,7 @@ module flange() {
         cylinder(r=fl_r, h=fl_t);
         translate([0,0,-1]) rotate(hub_ang) shaft_bore(fl_t + 2, shaft_flat);
         translate([0,0,-1]) radial_slot(fl_t + 2);
-        for (a=[180/n_rollers:360/n_rollers:359]) rotate(a)
+        for (a=[lock_a0:360/n_rollers:359+lock_a0]) rotate(a)
             translate([lock_r,0,-1]) cylinder(d=2.6, h=fl_t+2, $fn=24);
         translate([0,0,-0.01]) cylinder(d1=shaft_d+1, d2=bore_d, h=0.5);
     }
@@ -422,12 +456,44 @@ module cam_disc(bore, ticks_top=true) {
         translate([0,0,-1]) spiral_slot(cam_t+2);
         translate([0,0,-1]) lock_arc_slot(cam_t+2);
         for (q=[0:10:cam_sweep]) rotate(-q)
-            translate([cam_r-4, -0.4, ticks_top ? cam_t-0.6 : -0.4]) cube([5, 0.8, 1]);
+            translate([cam_r-notch_d/2-6, -0.4, ticks_top ? cam_t-0.6 : -0.4]) cube([5, 0.8, 1]);
+        // grip notches round the rim, for the wrench
+        for (i=[0:cam_teeth-1]) rotate(i*360/cam_teeth)
+            translate([cam_r,0,-1]) cylinder(d=notch_d, h=cam_t+2, $fn=24);
     }
 }
 module cam_l() { cam_disc(shaft_d + bore_clr, ticks_top=false); }  // sits on shaft
 module cam_l_print() { translate([0,0,cam_t]) rotate([180,0,0]) cam_l(); }  // ticks up
 module cam_r() { cam_disc(2*hub_r + 0.4); }        // over last flange hub + cap
+
+// ------------------------- CAM WRENCH (print two) -----------------
+// Hooks over the top of a cam rim from above; pegs drop into the rim
+// notches. Push the handle sideways to turn the cam. Printed flat, pegs up.
+module wrench() {
+    tooth = 360/cam_teeth;
+    n_peg = floor(wrench_arc/tooth);
+    peg_h = cam_t - 0.5;
+    ro    = cam_r + 7;           // band outer radius
+    translate([0, -cam_r, 0]) {
+        // band hugging the rim
+        intersection() {
+            difference() {
+                cylinder(r=ro, h=wrench_t, $fn=192);
+                translate([0,0,-1]) cylinder(r=cam_r + 0.4, h=wrench_t + 2, $fn=192);
+            }
+            rotate(90 - n_peg*tooth/2 - tooth/2)
+                rotate_extrude(angle=(n_peg + 1)*tooth, $fn=192) square([ro + 1, wrench_t]);
+        }
+        // pegs that sit in the notches
+        for (k=[0:n_peg-1]) rotate(90 - (n_peg - 1)*tooth/2 + k*tooth)
+            translate([cam_r, 0, 0]) cylinder(d=notch_d - 0.4, h=wrench_t + peg_h, $fn=24);
+        // handle, straight out from the rim
+        hull() {
+            translate([-8, ro - 3, 0]) cube([16, 1, wrench_t]);
+            translate([0, cam_r + wrench_len, 0]) cylinder(d=14, h=wrench_t);
+        }
+    }
+}
 
 // ------------------------- PILLOW BLOCK (x2) ------------------------
 // Frame: x=0 body outer end face, block extends to -x (into end wall),
@@ -466,6 +532,9 @@ module body() {
         // flange grooves
         for (i=[0:n_ch])
             translate([fl_x(i) + fl_t/2, 0, H]) u_cut(groove_r, fl_t + 2.5);
+        // cam grooves (cams are flange-sized)
+        for (x=[fl_x(0) - cam_t/2, fl_x(n_ch) + fl_t + cam_t/2])
+            translate([x, 0, H]) u_cut(groove_r, cam_t + 2.5);
         // both ends: pillow block pocket down to ledge
         for (sx=[-1,1]) mirror([sx < 0 ? 1 : 0, 0, 0])
             translate([L/2 - end_t, -(pb_hw + pb_clr), ledge_z])
@@ -578,6 +647,7 @@ module print_plate() {
     translate([L/2 + 3*cam_r + 20, 0, 0]) cam_r();
     for (k=[0:1]) translate([L/2 + 20 + k*60, body_w/2 + 60, 0]) pillow_print();
     for (k=[0:2*n_rollers-1]) translate([L/2 + 20 + k*(collar_d + 4), body_w/2 + 110, 0]) collar();
+    for (k=[0:1]) translate([L/2 + 20 + k*70, body_w/2 + 150, 0]) wrench();
 }
 
 // ------------------------- render -----------------------------------
@@ -589,4 +659,5 @@ else if (part=="cam_r")       cam_r();
 else if (part=="flange")      flange();
 else if (part=="cap")         cap_print();
 else if (part=="collar")      collar();
+else if (part=="wrench")      wrench();
 else if (part=="print_plate") print_plate();

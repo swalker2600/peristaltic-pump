@@ -32,6 +32,7 @@ Open `peristaltic-pump-v3.scad`, set `part`, render and export.
 | `"flange"` | Rotor flange with the fixed half of its clamp hub |
 | `"cap"` | Loose half of a clamp hub |
 | `"collar"` | Axle collar (print six) |
+| `"wrench"` | Cam wrench (print two) |
 | `"print_plate"` | Printable parts laid out together |
 
 Every setting has a comment label in the file and appears in the OpenSCAD
@@ -61,7 +62,11 @@ tight the hoses are held. Print flat with no supports.
   default) squeezes the walls 20%.
   Tick marks on the cams are 10 degrees apart (about 1.3 mm of roller travel
   each with the default settings). M3 screws
-  in arc slots lock the cams in place.
+  in arc slots lock the cams in place; turn a screw to the top and it sits
+  clear above the pillow block for the hex key. The cams are the same size
+  as the flanges and stand above the body in their own grooves, with notches
+  round the rim. To adjust, loosen the locks, hook a printed wrench over the
+  top of each cam and turn both the same number of ticks.
 - **Split clamp hubs:** each flange grips the shaft with a two-part hub, split
   lengthwise and pulled together by one M3 x 8 screw and nut on each side of
   the shaft. The screw heads face the gaps between rollers so a hex key can
