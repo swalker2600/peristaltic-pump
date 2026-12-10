@@ -12,6 +12,7 @@ how hard the rollers squeeze the tubing.
 | File | Description |
 |---|---|
 | `peristaltic-pump-v3.scad` | Current design. Self-contained, no libraries needed. |
+| `hose-clip.scad` | Snap-in clip that holds the inlet and outlet hoses at the pump's spacing so they don't move while it runs. |
 | `peristaltic-pump-v1.scad` | Older 4-channel version with an adjustable carrier for occlusion, kept for reference. Also self-contained. |
 
 ## Requirements
@@ -36,6 +37,15 @@ Open `peristaltic-pump-v3.scad`, set `part`, render and export.
 Every setting has a comment label in the file and appears in the OpenSCAD
 Customizer. The console lists the body size, shaft height, cam angle for the
 chosen occlusion, shaft and axle lengths, and hub screw count for your settings.
+
+## Hose clip
+
+`hose-clip.scad` makes a flat plate with a row of C-shaped holes along each
+long edge: one row for the inlet hoses, one for the outlet hoses. Hoses snap
+in sideways. The hole spacing comes from the same settings as the pump
+(`fl_t`, `brg608_w`, `washer_t`, `roller_play`, `pcd_min`), so copy any
+changes to those across, and set `n_tubes` to your `n_ch`. `grip_d` sets how
+tight the hoses are held. Print flat with no supports.
 
 ## Design
 
